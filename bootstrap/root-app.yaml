@@ -8,7 +8,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/phuyalsandeep10/doctoroncall-gitops.git
+    repoURL: https://github.com/phuyalsandeep10/globally-hub-gitops.git
     targetRevision: main
     path: apps
   destination:

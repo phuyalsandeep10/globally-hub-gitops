@@ -8,14 +8,14 @@ metadata:
 spec:
   project: default
   sources:
-    - repoURL: https://github.com/phuyalsandeep10/doctoroncall-infrastructure.git
+    - repoURL: https://github.com/phuyalsandeep10/globally-hub-infra.git
       targetRevision: main
       path: helm/frontend-app
       helm:
         releaseName: doctoroncall-prod
         valueFiles:
           - $values/environments/prod/app/values.yaml
-    - repoURL: https://github.com/phuyalsandeep10/doctoroncall-gitops.git
+    - repoURL: https://github.com/phuyalsandeep10/globally-hub-gitops.git
       targetRevision: main
       ref: values
   destination:
