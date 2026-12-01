@@ -1,6 +1,6 @@
-# globally-hub-gitops — GitOps Repository
+# globally-hub-gitops
 
-Declarative Kubernetes deployment state managed entirely by **Argo CD** using the App-of-Apps pattern.
+> **GitOps Repository** — Argo CD applications and environment-specific values for the globally-hub platform.
 
 ---
 
@@ -16,7 +16,7 @@ Declarative Kubernetes deployment state managed entirely by **Argo CD** using th
 | **Prometheus** | http://localhost:9090 | — | — |
 | **AlertManager** | http://localhost:9093 | — | — |
 
-> Add this line to `/etc/hosts` to open staging/prod directly in browser:
+> **Note:** Add this line to `/etc/hosts` so staging/prod open directly in your browser:
 > ```
 > 127.0.0.1  staging.localhost prod.localhost grafana.doctor-on-call.com
 > ```
@@ -30,16 +30,16 @@ Declarative Kubernetes deployment state managed entirely by **Argo CD** using th
 ```
 globally-hub-gitops/
 ├── bootstrap/
-│   └── root-app.yaml                        # Argo CD App-of-Apps entry point
+│   └── root-app.yaml                         # Argo CD App-of-Apps entry point
 ├── apps/
-│   ├── frontend-staging.yaml                # Frontend → staging namespace
-│   ├── frontend-prod.yaml                   # Frontend → production namespace
-│   ├── monitoring-kube-prometheus-stack.yaml # Prometheus + Grafana + Alertmanager
-│   ├── monitoring-loki.yaml                 # Loki log store
-│   └── monitoring-alloy.yaml               # Grafana Alloy (logs + metrics)
+│   ├── frontend-staging.yaml                 # Frontend → staging namespace
+│   ├── frontend-prod.yaml                    # Frontend → production namespace
+│   ├── monitoring-kube-prometheus-stack.yaml  # Prometheus + Grafana + Alertmanager
+│   ├── monitoring-loki.yaml                  # Loki log store
+│   └── monitoring-alloy.yaml                 # Grafana Alloy (logs + metrics)
 └── environments/
-    ├── staging/app/values.yaml              # Staging image tag + config (auto-updated by CI)
-    ├── prod/app/values.yaml                 # Production image tag + config (auto-updated by CI)
+    ├── staging/app/values.yaml               # Staging image tag (auto-updated by CI)
+    ├── prod/app/values.yaml                  # Production image tag (auto-updated by CI)
     └── monitoring/
         ├── kube-prometheus-stack-values.yaml
         ├── loki-values.yaml
@@ -63,60 +63,61 @@ Argo CD will automatically discover and deploy everything in `apps/`.
 ## Deployment Flow
 
 ```
-GitHub Actions (CI) pushes new image tag
+Git push to globally-hub-app
         │
         ▼
-environments/staging/app/values.yaml  (or prod)
+GitHub Actions builds image → pushes to ECR
         │
         ▼
-Argo CD detects change (60s reconciliation)
+Updates environments/staging/app/values.yaml (or prod)
         │
         ▼
-Auto-sync → rolling update in Kubernetes
+Argo CD detects change → auto-syncs to Kubernetes
 ```
 
 ---
 
 ## Argo CD Applications
 
-| Application | Namespace | Sync Wave | Source |
+| Application | Namespace | Sync Wave | Chart Source |
 | :--- | :--- | :--- | :--- |
-| `frontend-staging` | `staging` | — | globally-hub-infra Helm chart |
-| `frontend-prod` | `production` | — | globally-hub-infra Helm chart |
-| `monitoring-kube-prometheus-stack` | `monitoring` | `1` | prometheus-community Helm chart |
-| `monitoring-loki` | `monitoring` | `2` | grafana Helm chart |
-| `monitoring-alloy` | `monitoring` | `3` | grafana Helm chart |
+| `frontend-staging` | `staging` | — | globally-hub-infra Helm |
+| `frontend-prod` | `production` | — | globally-hub-infra Helm |
+| `monitoring-kube-prometheus-stack` | `monitoring` | `1` | prometheus-community |
+| `monitoring-loki` | `monitoring` | `2` | grafana |
+| `monitoring-alloy` | `monitoring` | `3` | grafana |
 
-Sync waves ensure correct deployment order: **Prometheus → Loki → Alloy**
+> Sync waves ensure correct order: **Prometheus → Loki → Alloy**
 
 ---
 
 ## Monitoring Stack
 
-| Component | Purpose | Access |
+| Component | Purpose | URL |
 | :--- | :--- | :--- |
 | **Prometheus** | Metrics collection & storage | http://localhost:9090 |
-| **Grafana** | Dashboards & visualization | http://localhost:30300 |
-| **Loki** | Log aggregation & storage | Internal (port 3100) |
-| **Alloy** | Log + metrics collection agent | Internal (port 12345) |
+| **Grafana** | Dashboards & visualization | http://localhost:30300 — `admin` / `changeme123` |
+| **Loki** | Log aggregation | Internal cluster only |
+| **Alloy** | Log + metrics agent (DaemonSet) | Internal cluster only |
 | **Alertmanager** | Alert routing | http://localhost:9093 |
 
 ### Grafana Alloy collects:
 - Kubernetes pod logs (stdout/stderr) via `loki.source.kubernetes`
 - File-based host logs (`/var/log/*.log`, `/var/log/syslog`) via `loki.source.file`
-- Pod metrics via annotation-based scraping (`prometheus.io/scrape: "true"`)
-- Alloy self-metrics forwarded to Prometheus remote_write
+- Pod metrics via annotation scraping (`prometheus.io/scrape: "true"`)
+- Alloy self-metrics → Prometheus remote_write
 
 ---
 
-## Environment Values — Updated Automatically by CI/CD
+## CI Auto-Updates These Files
 
-`environments/staging/app/values.yaml` and `environments/prod/app/values.yaml` are automatically updated by GitHub Actions on every push:
+On every push to `globally-hub-app`, GitHub Actions automatically updates:
 
 ```yaml
+# environments/staging/app/values.yaml  (or prod)
 image:
   repository: <ECR_REGISTRY>/doctoroncall-frontend
-  tag: "staging-abc1234"   # ← updated automatically
+  tag: "staging-abc1234"    # ← bumped automatically
 
 appConfig:
   env: "staging"
