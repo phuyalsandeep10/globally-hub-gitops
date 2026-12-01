@@ -1,0 +1,57 @@
+replicaCount: 2
+
+image:
+  repository: 123456789012.dkr.ecr.us-east-1.amazonaws.com/doctoroncall-frontend
+  pullPolicy: IfNotPresent
+  tag: "staging-latest"
+
+imagePullSecrets:
+  - name: ecr-registry-secret
+
+appConfig:
+  env: "staging"
+  version: "staging-latest"
+  apiBaseUrl: "/api/v1"
+
+service:
+  type: NodePort
+  port: 80
+  targetPort: 8080
+  nodePort: 30081
+
+ingress:
+  enabled: true
+  className: "cilium"
+  hosts:
+    - host: staging.doctoroncall.local
+      paths:
+        - path: /
+          pathType: Prefix
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+persistence:
+  enabled: false
+
+gatewayApi:
+  enabled: false
+
+exporter:
+  enabled: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi
